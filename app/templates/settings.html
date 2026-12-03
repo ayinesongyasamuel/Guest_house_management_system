@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Business Settings{% endblock %}
+{% block content %}
+<div class="card" style="max-width:600px;">
+  <h3>Guesthouse profile</h3>
+  <form method="post" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group"><label>Guesthouse name</label><input name="guesthouse_name" value="{{ settings.guesthouse_name }}" required></div>
+      <div class="form-group"><label>Phone number</label><input name="phone_number" value="{{ settings.phone_number }}"></div>
+      <div class="form-group"><label>Address</label><input name="address" value="{{ settings.address }}"></div>
+      <div class="form-group"><label>Guest Wi-Fi password (printed on receipts)</label><input name="wifi_password" value="{{ settings.wifi_password }}"></div>
+      <div class="form-group"><label>Receipt footer message</label><input name="receipt_footer" value="{{ settings.receipt_footer }}"></div>
+      <div class="form-group"><label>Tax / levy %</label><input type="number" step="0.01" name="tax_percent" value="{{ settings.tax_percent }}"></div>
+      <div class="form-group"><label>Logo</label><input type="file" name="logo"></div>
+    </div>
+    <button class="btn btn-success" type="submit">Save</button>
+  </form>
+</div>
+{% endblock %}

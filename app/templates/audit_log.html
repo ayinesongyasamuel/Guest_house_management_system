@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Audit Log{% endblock %}
+{% block content %}
+<h2>Audit Log <span class="muted">(immutable — most recent 500 entries)</span></h2>
+<table class="data-table">
+  <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th><th>IP</th></tr></thead>
+  <tbody>
+    {% for log in logs %}
+    <tr>
+      <td>{{ log.created_at.strftime('%d %b %Y %H:%M:%S') }}</td>
+      <td>{{ log.user.full_name if log.user else 'System' }}</td>
+      <td>{{ log.action }}</td>
+      <td>{{ log.details }}</td>
+      <td>{{ log.ip_address }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No audit entries yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

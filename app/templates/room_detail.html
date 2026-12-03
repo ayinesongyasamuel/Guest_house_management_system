@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Room {{ room.number }}{% endblock %}
+{% block content %}
+<div class="section-title">
+  <h2 style="margin:0;">Room {{ room.number }} <span class="status-pill status-{{ room.status }}">{{ room.status }}</span></h2>
+  <a href="{{ url_for('rooms.room_rack') }}" class="btn btn-outline btn-sm">Back to rack</a>
+</div>
+
+{% if active_booking %}
+<div class="card" style="margin-bottom:20px;">
+  <h3>Current guest: {{ active_booking.guest.full_name }}
+    {% if active_booking.guest.vip %}<span class="badge-vip">VIP</span>{% endif %}
+    {% if active_booking.guest.blacklisted %}<span class="badge-blacklist">FLAGGED</span>{% endif %}
+  </h3>
+  <p class="muted">
+    {{ active_booking.stay_type.replace('_',' ')|title }} · Checked in {{ active_booking.actual_check_in.strftime('%d %b %Y %H:%M') }}
+    · Expected check-out {{ active_booking.check_out_date.strftime('%d %b %Y %H:%M') if active_booking.check_out_date else '—' }}
+    {% if active_booking.overstay_hours() > 0 %}<span style="color:var(--danger);font-weight:600;"> · Overstay: {{ active_booking.overstay_hours() }}h</span>{% endif %}
+  </p>
+
+  {% set folio = active_booking.folio %}
+  {% if folio %}
+  <table class="data-table" style="max-width:420px;">
+    <tr><td>Room charge</td><td>GH₵ {{ "%.2f"|format(folio.room_charge) }}</td></tr>
+    <tr><td>Overstay fee</td><td>GH₵ {{ "%.2f"|format(folio.overstay_fee) }}</td></tr>
+    <tr><td>Bar / kitchen</td><td>GH₵ {{ "%.2f"|format(folio.bar_charge) }}</td></tr>
+    <tr><td>Laundry</td><td>GH₵ {{ "%.2f"|format(folio.laundry_charge) }}</td></tr>
+    <tr><td>Damage fee</td><td>GH₵ {{ "%.2f"|format(folio.damage_fee) }}</td></tr>
+    <tr><td>Discount</td><td>- GH₵ {{ "%.2f"|format(folio.discount) }}</td></tr>
+    <tr><td><strong>Total due</strong></td><td><strong>GH₵ {{ "%.2f"|format(folio.total_due) }}</strong></td></tr>
+    <tr><td>Paid so far</td><td>GH₵ {{ "%.2f"|format(folio.total_paid) }}</td></tr>
+    <tr><td><strong>Balance</strong></td><td><strong style="color:{{ 'var(--danger)' if folio.balance > 0 else 'var(--success)' }}">GH₵ {{ "%.2f"|format(folio.balance) }}</strong></td></tr>
+  </table>
+  {% endif %}
+
+  <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+    <form method="post" action="{{ url_for('rooms.extend_stay', room_id=room.id) }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="number" name="extra_hours" placeholder="Extra hrs" style="width:90px;" required>
+      <button class="btn btn-outline btn-sm" type="submit">Extend stay</button>
+    </form>
+    <a href="{{ url_for('bar.pos') }}?room_id={{ room.id }}" class="btn btn-outline btn-sm">Add bar order</a>
+    <form method="post" action="{{ url_for('rooms.checkout', room_id=room.id) }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-danger btn-sm" type="submit" onclick="return confirm('Check out this guest? Balance must be settled first.')">Check out</button>
+    </form>
+  </div>
+</div>
+
+{% elif room.status == 'dirty' %}
+<div class="card" style="margin-bottom:20px;">
+  <p>This room was just checked out and needs cleaning.</p>
+  <form method="post" action="{{ url_for('rooms.mark_ready', room_id=room.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-success" type="submit">Mark cleaned &amp; ready</button>
+  </form>
+</div>
+
+{% elif room.status == 'available' %}
+<div class="card" style="margin-bottom:20px;">
+  <h3>Check in a guest</h3>
+  <form method="post" action="{{ url_for('rooms.checkin', room_id=room.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Returning guest</label>
+        <select name="guest_id">
+          <option value="">— or enter a new guest below —</option>
+          {% for g in guests %}
+          <option value="{{ g.id }}">{{ g.full_name }} ({{ g.phone }}){% if g.blacklisted %} — FLAGGED{% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>New guest full name</label><input name="new_guest_name"></div>
+      <div class="form-group"><label>Phone number</label><input name="phone"></div>
+      <div class="form-group">
+        <label>ID type</label>
+        <select name="id_type"><option value="">—</option><option>Ghana Card</option><option>Passport</option><option>Driver's License</option></select>
+      </div>
+      <div class="form-group"><label>ID number</label><input name="id_number"></div>
+      <div class="form-group"><label>Vehicle plate</label><input name="vehicle_plate"></div>
+      <div class="form-group"><label>Emergency contact</label><input name="emergency_contact"></div>
+      <div class="form-group">
+        <label>Stay type</label>
+        <select name="stay_type"><option value="overnight">Overnight</option><option value="short_stay">Short-stay</option></select>
+      </div>
+      <div class="form-group"><label>Number of guests</label><input type="number" name="num_guests" value="1" min="1"></div>
+      <div class="form-group"><label>Upfront payment (GH₵)</label><input type="number" step="0.01" name="deposit" value="0"></div>
+      <div class="form-group">
+        <label>Payment method</label>
+        <select name="deposit_method"><option value="cash">Cash</option><option value="momo">Mobile Money</option><option value="bank_transfer">Bank Transfer</option><option value="card">Card</option></select>
+      </div>
+      <div class="form-group">
+        <label>Booking source</label>
+        <select name="source"><option value="walk_in">Walk-in</option><option value="phone">Phone</option><option value="whatsapp">WhatsApp</option><option value="corporate">Corporate/NGO</option><option value="online">Online</option></select>
+      </div>
+    </div>
+    <button class="btn btn-success" type="submit">Check in</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>Report a fault</h3>
+  <form method="post" action="{{ url_for('rooms.report_fault', room_id=room.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group"><label>Issue</label><input name="issue" placeholder="e.g. AC not cooling" required></div>
+    </div>
+    <label style="font-size:0.85rem;"><input type="checkbox" name="set_under_maintenance"> Take room out of service now</label><br><br>
+    <button class="btn btn-outline" type="submit">Report issue</button>
+  </form>
+
+  {% if room.maintenance_logs %}
+  <table class="data-table" style="margin-top:16px;">
+    <thead><tr><th>Issue</th><th>Status</th><th>Reported</th><th></th></tr></thead>
+    <tbody>
+      {% for log in room.maintenance_logs|sort(attribute='created_at', reverse=True) %}
+      <tr>
+        <td>{{ log.issue }}</td>
+        <td><span class="status-pill status-{{ log.status }}">{{ log.status }}</span></td>
+        <td>{{ log.created_at.strftime('%d %b %H:%M') }}</td>
+        <td>
+          {% if log.status != 'fixed' and current_user.role in ['owner','manager'] %}
+          <form method="post" action="{{ url_for('rooms.resolve_fault', log_id=log.id) }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="number" step="0.01" name="cost" placeholder="Repair cost" style="width:100px;">
+            <button class="btn btn-sm" type="submit">Mark fixed</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

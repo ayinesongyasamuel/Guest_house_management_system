@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Guests{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:22px;">
+  <h3>Add guest profile</h3>
+  <form method="post" action="{{ url_for('guests.create_guest') }}" enctype="multipart/form-data">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group"><label>Full name</label><input name="full_name" required></div>
+      <div class="form-group"><label>Phone</label><input name="phone" required></div>
+      <div class="form-group">
+        <label>ID type</label>
+        <select name="id_type"><option value="">—</option><option>Ghana Card</option><option>Passport</option><option>Driver's License</option></select>
+      </div>
+      <div class="form-group"><label>ID number</label><input name="id_number"></div>
+      <div class="form-group"><label>Vehicle plate</label><input name="vehicle_plate"></div>
+      <div class="form-group"><label>Emergency contact</label><input name="emergency_contact"></div>
+      <div class="form-group"><label>Photo</label><input type="file" name="photo"></div>
+      <div class="form-group"><label>Notes</label><input name="notes"></div>
+    </div>
+    <button class="btn btn-success" type="submit">Save guest</button>
+  </form>
+</div>
+
+<form method="get" style="margin-bottom:14px;">
+  <input type="search" name="q" value="{{ search }}" placeholder="Search name or phone" style="width:280px;">
+  <button class="btn btn-outline btn-sm" type="submit">Search</button>
+</form>
+
+<table class="data-table">
+  <thead><tr><th>Name</th><th>Phone</th><th>Flags</th><th>Visits</th><th></th></tr></thead>
+  <tbody>
+    {% for g in guests %}
+    <tr>
+      <td><a href="{{ url_for('guests.guest_detail', guest_id=g.id) }}">{{ g.full_name }}</a></td>
+      <td>{{ g.phone }}</td>
+      <td>
+        {% if g.vip %}<span class="badge-vip">VIP</span>{% endif %}
+        {% if g.blacklisted %}<span class="badge-blacklist">FLAGGED</span>{% endif %}
+      </td>
+      <td>{{ g.bookings|length }}</td>
+      <td><a href="{{ url_for('guests.guest_detail', guest_id=g.id) }}" class="btn btn-sm btn-outline">View</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No guests yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

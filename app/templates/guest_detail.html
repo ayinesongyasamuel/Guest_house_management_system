@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ guest.full_name }}{% endblock %}
+{% block content %}
+<div class="section-title">
+  <h2 style="margin:0;">{{ guest.full_name }}
+    {% if guest.vip %}<span class="badge-vip">VIP</span>{% endif %}
+    {% if guest.blacklisted %}<span class="badge-blacklist">FLAGGED</span>{% endif %}
+  </h2>
+  <a href="{{ url_for('guests.guest_list') }}" class="btn btn-outline btn-sm">Back to guests</a>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <p><strong>Phone:</strong> {{ guest.phone }}</p>
+  <p><strong>ID:</strong> {{ guest.id_type }} {{ guest.id_number }}</p>
+  <p><strong>Vehicle plate:</strong> {{ guest.vehicle_plate or '—' }}</p>
+  <p><strong>Emergency contact:</strong> {{ guest.emergency_contact or '—' }}</p>
+  {% if guest.blacklisted %}<p><strong>Flag reason:</strong> {{ guest.blacklist_reason }}</p>{% endif %}
+  <p class="muted">{{ guest.notes }}</p>
+
+  {% if current_user.role in ['owner','manager'] %}
+  <div style="display:flex; gap:10px; margin-top:12px;">
+    <form method="post" action="{{ url_for('guests.toggle_vip', guest_id=guest.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-sm btn-outline" type="submit">{{ 'Remove VIP' if guest.vip else 'Mark VIP' }}</button>
+    </form>
+    <form method="post" action="{{ url_for('guests.toggle_blacklist', guest_id=guest.id) }}" onsubmit="return guest.blacklisted || setReason(this)">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="reason" value="">
+      <button class="btn btn-sm {{ 'btn-outline' if guest.blacklisted else 'btn-danger' }}" type="submit">
+        {{ 'Clear flag' if guest.blacklisted else 'Flag guest' }}
+      </button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3>Stay history</h3>
+  <table class="data-table">
+    <thead><tr><th>Room</th><th>Check-in</th><th>Check-out</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for b in bookings %}
+      <tr>
+        <td>{{ b.room.number }}</td>
+        <td>{{ b.check_in_date.strftime('%d %b %Y') if b.check_in_date else '—' }}</td>
+        <td>{{ b.check_out_date.strftime('%d %b %Y') if b.check_out_date else '—' }}</td>
+        <td><span class="status-pill status-{{ b.status }}">{{ b.status.replace('_',' ') }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No stays yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<script>
+function setReason(form) {
+  const r = prompt("Reason for flagging this guest:");
+  if (!r) return false;
+  form.reason.value = r;
+  return true;
+}
+</script>
+{% endblock %}

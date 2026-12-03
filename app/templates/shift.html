@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Shift Handover{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:22px;">
+  <h3>Close my shift</h3>
+  <form method="post" action="{{ url_for('shift.close_shift') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group"><label>Shift start time</label><input type="datetime-local" name="shift_start" required></div>
+      <div class="form-group"><label>Expected bottle count (optional)</label><input type="number" name="expected_bottle_count"></div>
+      <div class="form-group"><label>Actual bottle count (optional)</label><input type="number" name="actual_bottle_count"></div>
+      <div class="form-group"><label>Variance notes</label><input name="variance_notes"></div>
+    </div>
+    <button class="btn btn-success" type="submit">File handover report</button>
+  </form>
+  <p class="muted">Cash/MoMo totals, occupied rooms, unpaid balances and bar sales for the shift are calculated automatically.</p>
+</div>
+
+<div class="card">
+  <h3>Recent shift reports</h3>
+  <table class="data-table">
+    <thead><tr><th>Staff</th><th>Start</th><th>End</th><th>Cash</th><th>MoMo</th><th>Bar</th><th>Unpaid</th><th>Signed off</th><th></th></tr></thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td>{{ r.staff.full_name }}</td>
+        <td>{{ r.shift_start.strftime('%d %b %H:%M') }}</td>
+        <td>{{ r.shift_end.strftime('%d %b %H:%M') if r.shift_end else '—' }}</td>
+        <td>GH₵ {{ "%.2f"|format(r.cash_total) }}</td>
+        <td>GH₵ {{ "%.2f"|format(r.momo_total) }}</td>
+        <td>GH₵ {{ "%.2f"|format(r.bar_sales_total) }}</td>
+        <td>GH₵ {{ "%.2f"|format(r.unpaid_balance_total) }}</td>
+        <td>{{ r.signed_off_by.full_name if r.signed_off_by else '—' }}</td>
+        <td>
+          {% if not r.signed_off_by_id and r.staff_id != current_user.id %}
+          <form method="post" action="{{ url_for('shift.sign_off', report_id=r.id) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-outline" type="submit">Sign off</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="9" class="muted">No shift reports yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

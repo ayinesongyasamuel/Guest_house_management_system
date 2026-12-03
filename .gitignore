@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.db
+instance/
+.env
+uploads/*
+!uploads/.gitkeep
+FIRST_LOGIN.txt
+build/
+dist/
+.DS_Store

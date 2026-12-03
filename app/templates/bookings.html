@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Bookings{% endblock %}
+{% block content %}
+<div class="card" style="margin-bottom:22px;">
+  <h3>New reservation</h3>
+  <form method="post" action="{{ url_for('bookings.create_booking') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Room</label>
+        <select name="room_id" required>
+          {% for r in rooms %}<option value="{{ r.id }}">{{ r.number }} ({{ r.category }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Returning guest</label>
+        <select name="guest_id">
+          <option value="">— or new guest below —</option>
+          {% for g in guests %}<option value="{{ g.id }}">{{ g.full_name }} ({{ g.phone }})</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>New guest name</label><input name="new_guest_name"></div>
+      <div class="form-group"><label>Phone</label><input name="phone"></div>
+      <div class="form-group"><label>Check-in</label><input type="datetime-local" name="check_in_date" required></div>
+      <div class="form-group"><label>Check-out</label><input type="datetime-local" name="check_out_date" required></div>
+      <div class="form-group"><label>Deposit (GH₵)</label><input type="number" step="0.01" name="deposit_paid" value="0"></div>
+      <div class="form-group">
+        <label>Deposit method</label>
+        <select name="deposit_method"><option value="cash">Cash</option><option value="momo">Mobile Money</option></select>
+      </div>
+      <div class="form-group">
+        <label>Source</label>
+        <select name="source"><option value="walk_in">Walk-in</option><option value="phone">Phone</option><option value="whatsapp">WhatsApp</option><option value="corporate">Corporate/NGO</option><option value="online">Online</option></select>
+      </div>
+      <div class="form-group"><label>Corporate account (optional)</label><input name="corporate_account"></div>
+    </div>
+    <button class="btn btn-success" type="submit">Reserve</button>
+  </form>
+</div>
+
+<div class="section-title">
+  <h3 style="margin:0;">All bookings</h3>
+  <form method="get">
+    <select name="status" onchange="this.form.submit()">
+      <option value="">All statuses</option>
+      <option value="confirmed" {{ 'selected' if status_filter=='confirmed' }}>Confirmed</option>
+      <option value="checked_in" {{ 'selected' if status_filter=='checked_in' }}>Checked in</option>
+      <option value="checked_out" {{ 'selected' if status_filter=='checked_out' }}>Checked out</option>
+      <option value="no_show" {{ 'selected' if status_filter=='no_show' }}>No-show</option>
+      <option value="cancelled" {{ 'selected' if status_filter=='cancelled' }}>Cancelled</option>
+    </select>
+  </form>
+</div>
+
+<table class="data-table">
+  <thead><tr><th>Guest</th><th>Room</th><th>Check-in</th><th>Check-out</th><th>Status</th><th>Source</th><th></th></tr></thead>
+  <tbody>
+    {% for b in bookings %}
+    <tr>
+      <td>{{ b.guest.full_name }}</td>
+      <td>{{ b.room.number }}</td>
+      <td>{{ b.check_in_date.strftime('%d %b %Y %H:%M') if b.check_in_date else '—' }}</td>
+      <td>{{ b.check_out_date.strftime('%d %b %Y %H:%M') if b.check_out_date else '—' }}</td>
+      <td><span class="status-pill status-{{ b.status }}">{{ b.status.replace('_',' ') }}</span></td>
+      <td>{{ b.source.replace('_',' ') }}</td>
+      <td>
+        {% if b.status == 'confirmed' %}
+        <form method="post" action="{{ url_for('bookings.cancel_booking', booking_id=b.id) }}" class="inline" onsubmit="return promptReason(this)">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="reason" value="">
+          <button class="btn btn-sm btn-danger" type="submit">Cancel</button>
+        </form>
+        <form method="post" action="{{ url_for('bookings.mark_no_show', booking_id=b.id) }}" class="inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm btn-outline" type="submit">No-show</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No bookings found.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<script>
+function promptReason(form) {
+  const reason = prompt("Cancellation reason (required):");
+  if (!reason) return false;
+  form.reason.value = reason;
+  return true;
+}
+</script>
+{% endblock %}

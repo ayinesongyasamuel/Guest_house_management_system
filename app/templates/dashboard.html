@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+
+<div class="kpi-row">
+  <div class="kpi-card kpi-blue">
+    <div class="kpi-label">Available Rooms</div>
+    <div class="kpi-value">{{ available_rooms }}/{{ total_rooms }}</div>
+  </div>
+  <div class="kpi-card kpi-lime">
+    <div class="kpi-label">Rooms Cleaned &amp; Ready</div>
+    <div class="kpi-value">{{ ready_rooms }}/{{ total_rooms }}</div>
+  </div>
+  <div class="kpi-card kpi-purple">
+    <div class="kpi-label">Active Guests Today</div>
+    <div class="kpi-value">{{ active_guests_today }}</div>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>Check-Ins vs Check-Outs (last 7 days)</h3>
+    <canvas id="checkChart" height="110"></canvas>
+  </div>
+  <div class="card">
+    <h3>Payment Status</h3>
+    <canvas id="payChart" height="110"></canvas>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3>Live Guest Activity</h3>
+    <table class="data-table">
+      <thead><tr><th>Guest</th><th>Room</th><th>Check-In</th><th>Check-Out</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for b in recent_bookings %}
+        <tr>
+          <td>{{ b.guest.full_name }}</td>
+          <td>{{ b.room.number }}</td>
+          <td>{{ b.actual_check_in.strftime('%d %b %H:%M') if b.actual_check_in else '—' }}</td>
+          <td>{{ b.actual_check_out.strftime('%d %b %H:%M') if b.actual_check_out else '—' }}</td>
+          <td><span class="status-pill status-{{ b.status }}">{{ b.status.replace('_',' ') }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No activity yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="dark-card">
+    <h3 style="color:#fff;">Revenue vs Expenses (today)</h3>
+    <p class="muted" style="color:#cfcfe0;">Cash: GH₵ {{ "%.2f"|format(cash_total) }} · MoMo: GH₵ {{ "%.2f"|format(momo_total) }}</p>
+    <p class="muted" style="color:#cfcfe0;">Bar sales: GH₵ {{ "%.2f"|format(bar_sales_today) }}</p>
+    <h2 style="margin:10px 0 4px;">GH₵ {{ "%.2f"|format(total_revenue_today) }}</h2>
+    <p style="color:#cfcfe0;">Expenses today: GH₵ {{ "%.2f"|format(expenses_today) }}</p>
+    <h3 style="color: {{ 'lightgreen' if net_profit_today >= 0 else 'salmon' }};">Net profit: GH₵ {{ "%.2f"|format(net_profit_today) }}</h3>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+new Chart(document.getElementById('checkChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ days|tojson }},
+    datasets: [
+      { label: 'Check-Ins', data: {{ checkin_series|tojson }}, backgroundColor: '#86efac' },
+      { label: 'Check-Outs', data: {{ checkout_series|tojson }}, backgroundColor: '#c4b5fd' }
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+new Chart(document.getElementById('payChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Settled', 'Pending / Corporate'],
+    datasets: [{ data: [{{ settled_count }}, {{ pending_count }}], backgroundColor: ['#86efac', '#c4b5fd'] }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+</script>
+{% endblock %}

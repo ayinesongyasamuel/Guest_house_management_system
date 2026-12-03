@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Rooms / Front Desk{% endblock %}
+{% block content %}
+<div class="section-title">
+  <h2 style="margin:0;">Room Rack</h2>
+  {% if current_user.role in ['owner','manager'] %}
+  <a href="{{ url_for('rooms.manage_rooms') }}" class="btn btn-outline btn-sm">Manage Rooms</a>
+  {% endif %}
+</div>
+
+<div class="room-grid">
+  {% for room in rooms %}
+  <a href="{{ url_for('rooms.room_detail', room_id=room.id) }}" class="room-card {{ room.status }}">
+    <div class="num">{{ room.number }}</div>
+    <div class="cat">{{ room.category }}</div>
+    <div class="status-pill status-{{ room.status }}" style="margin-top:8px;display:inline-block;">{{ room.status }}</div>
+  </a>
+  {% else %}
+  <p class="muted">No rooms configured yet. {% if current_user.role in ['owner','manager'] %}<a href="{{ url_for('rooms.manage_rooms') }}">Add your first room</a>.{% endif %}</p>
+  {% endfor %}
+</div>
+{% endblock %}

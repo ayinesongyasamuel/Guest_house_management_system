@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block title %}Bar POS{% endblock %}
+{% block content %}
+
+{% if low_stock %}
+<div class="flash flash-warning">
+  Low stock: {% for p in low_stock %}{{ p.name }} ({{ p.stock_qty }} left){{ ", " if not loop.last }}{% endfor %}
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:22px;">
+  <h3>Record a sale</h3>
+  <form method="post" action="{{ url_for('bar.sell') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Product</label>
+        <select name="product_id" required>
+          {% for p in products %}<option value="{{ p.id }}">{{ p.name }} — GH₵ {{ "%.2f"|format(p.sell_price) }} ({{ p.stock_qty }} in stock)</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group"><label>Quantity</label><input type="number" name="qty" value="1" min="1" required></div>
+      <div class="form-group">
+        <label>Charge to room?</label>
+        <label style="font-weight:400;"><input type="checkbox" name="charge_to_room"> Yes, add to room folio</label>
+      </div>
+      <div class="form-group">
+        <label>Room (if charging)</label>
+        <select name="room_id">
+          <option value="">—</option>
+          {% for r in occupied_rooms %}<option value="{{ r.id }}">{{ r.number }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Payment method (if walk-in)</label>
+        <select name="payment_method"><option value="cash">Cash</option><option value="momo">Mobile Money</option></select>
+      </div>
+    </div>
+    <button class="btn btn-success" type="submit">Record sale</button>
+  </form>
+</div>
+
+{% if current_user.role in ['owner','manager'] %}
+<div class="grid-2" style="margin-bottom:22px;">
+  <div class="card">
+    <h3>Add product</h3>
+    <form method="post" action="{{ url_for('bar.create_product') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group"><label>Name</label><input name="name" required></div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category"><option value="drink">Drink</option><option value="water">Water</option><option value="snack">Snack</option><option value="meal">Meal</option></select>
+        </div>
+        <div class="form-group"><label>Cost price</label><input type="number" step="0.01" name="cost_price"></div>
+        <div class="form-group"><label>Sell price</label><input type="number" step="0.01" name="sell_price" required></div>
+        <div class="form-group"><label>Starting stock</label><input type="number" name="stock_qty" value="0"></div>
+        <div class="form-group"><label>Low-stock alert at</label><input type="number" name="low_stock_threshold" value="5"></div>
+      </div>
+      <button class="btn" type="submit">Add product</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Stock intake (new crates/cartons)</h3>
+    <form method="post" action="{{ url_for('bar.stock_intake') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Product</label>
+          <select name="product_id" required>{% for p in products %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select>
+        </div>
+        <div class="form-group"><label>Quantity received</label><input type="number" name="qty" required></div>
+        <div class="form-group"><label>Total cost</label><input type="number" step="0.01" name="cost_total"></div>
+        <div class="form-group"><label>Supplier</label><input name="supplier"></div>
+      </div>
+      <button class="btn" type="submit">Log intake</button>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3>End-of-shift bottle count check</h3>
+  <form method="post" action="{{ url_for('bar.bottle_count_check') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Product</label>
+        <select name="product_id" required>{% for p in products %}<option value="{{ p.id }}">{{ p.name }} (system: {{ p.stock_qty }})</option>{% endfor %}</select>
+      </div>
+      <div class="form-group"><label>Physical count</label><input type="number" name="actual_count" required></div>
+    </div>
+    <button class="btn btn-outline" type="submit">Compare count</button>
+  </form>
+</div>
+
+<div class="card" style="margin-top:22px;">
+  <h3>Product catalog</h3>
+  <table class="data-table">
+    <thead><tr><th>Name</th><th>Category</th><th>Price</th><th>Stock</th></tr></thead>
+    <tbody>
+      {% for p in products %}
+      <tr>
+        <td>{{ p.name }}</td>
+        <td>{{ p.category }}</td>
+        <td>GH₵ {{ "%.2f"|format(p.sell_price) }}</td>
+        <td style="color:{{ 'var(--danger)' if p.stock_qty <= p.low_stock_threshold else 'inherit' }}">{{ p.stock_qty }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No products yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
