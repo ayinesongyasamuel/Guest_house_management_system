@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from app import db
@@ -42,12 +42,34 @@ class User(UserMixin, db.Model):
     role = db.Column(db.String(32), nullable=False, default=ROLE_RECEPTIONIST)
     is_active_account = db.Column(db.Boolean, default=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    email = db.Column(db.String(120), nullable=True)
+    phone = db.Column(db.String(32), nullable=True)
+    reset_token = db.Column(db.String(10), nullable=True)
+    reset_token_expires_at = db.Column(db.DateTime, nullable=True)
 
     def set_password(self, raw_password):
         self.password_hash = generate_password_hash(raw_password)
 
     def check_password(self, raw_password):
         return check_password_hash(self.password_hash, raw_password)
+    def generate_reset_code(self):
+        import random
+        code = f"{random.randint(0, 999999):06d}"
+        self.reset_token = code
+        self.reset_token_expires_at = datetime.utcnow() + timedelta(minutes=15)
+        return code
+    
+    def verify_reset_code(self, code):
+        if not self.reset_token or not self.reset_token_expires_at:
+            return False
+        if datetime.utcnow() > self.reset_token_expires_at:
+            return False
+        return self.reset_token == code
+ 
+    def clear_reset_code(self):
+        self.reset_token = None
+        self.reset_token_expires_at = None
+
 
     @property
     def is_active(self):

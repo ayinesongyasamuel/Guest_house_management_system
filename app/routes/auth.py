@@ -22,6 +22,64 @@ def login():
             return redirect(next_page or url_for("dashboard.index"))
         flash("Invalid username or password.", "danger")
     return render_template("login.html")
+from app.notifications import send_email, send_sms
+ 
+@auth_bp.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        user = User.query.filter_by(username=username).first()
+        generic_msg = "If that account exists with a phone/email on file, a code has been sent."
+ 
+        if user and (user.email or user.phone):
+            code = user.generate_reset_code()
+            db.session.commit()
+            sent = False
+            if user.email and send_email(user.email, "Password Reset Code",
+                    f"Your reset code is: {code}\nExpires in 15 minutes."):
+                sent = True
+            if user.phone and send_sms(user.phone,
+                    f"Your guesthouse app reset code is {code}. Expires in 15 min."):
+                sent = True
+            log_action(user, "password_reset_requested", f"Reset code sent to {user.username}")
+            if not sent:
+                flash("Could not send the code — check email/SMS setup.", "danger")
+                return redirect(url_for("auth.forgot_password"))
+ 
+        flash(generic_msg, "info")
+        return redirect(url_for("auth.reset_password", username=username))
+ 
+    return render_template("forgot_password.html")
+ 
+ 
+@auth_bp.route("/reset-password", methods=["GET", "POST"])
+def reset_password():
+    username = request.args.get("username", "") or request.form.get("username", "")
+ 
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        new_pw = request.form.get("new_password", "")
+        confirm_pw = request.form.get("confirm_password", "")
+        user = User.query.filter_by(username=username).first()
+ 
+        if not user or not user.verify_reset_code(code):
+            flash("Invalid or expired reset code.", "danger")
+            return redirect(url_for("auth.reset_password", username=username))
+        if len(new_pw) < 8:
+            flash("New password must be at least 8 characters.", "danger")
+            return redirect(url_for("auth.reset_password", username=username))
+        if new_pw != confirm_pw:
+            flash("Passwords do not match.", "danger")
+            return redirect(url_for("auth.reset_password", username=username))
+ 
+        user.set_password(new_pw)
+        user.clear_reset_code()
+        db.session.commit()
+        log_action(user, "password_reset", f"{user.username} reset their password")
+        flash("Password reset. Please log in.", "success")
+        return redirect(url_for("auth.login"))
+ 
+    return render_template("reset_password.html", username=username)
 
 
 @auth_bp.route("/logout")
@@ -67,6 +125,8 @@ def user_list():
 @login_required
 @roles_required()  # owner only
 def user_create():
+    email = request.form.get("email", "").strip()
+    phone = request.form.get("phone", "").strip()
     username = request.form.get("username", "").strip().lower()
     full_name = request.form.get("full_name", "").strip()
     role = request.form.get("role")
@@ -77,7 +137,7 @@ def user_create():
     if User.query.filter_by(username=username).first():
         flash("That username already exists.", "danger")
         return redirect(url_for("auth.user_list"))
-    user = User(username=username, full_name=full_name, role=role)
+    user = User(username=username, full_name=full_name, role=role, email=email or None, phone=phone or None)
     user.set_password(password)
     db.session.add(user)
     db.session.commit()
